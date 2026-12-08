@@ -1,0 +1,4 @@
+.env
+account-data.json
+output/
+node_modules/

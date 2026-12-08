@@ -1,0 +1,68 @@
+{
+  "accountName": {
+    "type": "text",
+    "label": "Account name (name#tag)",
+    "value": "jonnyplayslive#euw",
+    "group": "League account"
+  },
+  "riotApiKey": {
+    "type": "password",
+    "label": "Riot API key (private overlay only)",
+    "value": "",
+    "group": "League account"
+  },
+  "region": {
+    "type": "dropdown",
+    "label": "Region",
+    "value": "euw",
+    "options": {
+      "euw": "EUW — Europe West",
+      "eune": "EUNE — Europe Nordic & East",
+      "na": "NA — North America",
+      "br": "BR — Brazil",
+      "lan": "LAN — Latin America North",
+      "las": "LAS — Latin America South",
+      "kr": "KR — Korea",
+      "jp": "JP — Japan",
+      "oce": "OCE — Oceania",
+      "tr": "TR — Türkiye",
+      "ru": "RU — Russia",
+      "sg": "SG — Singapore",
+      "ph": "PH — Philippines",
+      "th": "TH — Thailand",
+      "tw": "TW — Taiwan",
+      "vn": "VN — Vietnam"
+    },
+    "group": "League account"
+  },
+  "backgroundColour": {
+    "type": "colorpicker",
+    "label": "Background colour",
+    "value": "#101722",
+    "group": "Appearance"
+  },
+  "font": {
+    "type": "googleFont",
+    "label": "Font",
+    "value": "Inter",
+    "group": "Appearance"
+  },
+  "bridgeUrl": {
+    "type": "text",
+    "label": "Riot bridge URL",
+    "value": "http://127.0.0.1:8787",
+    "group": "Connection"
+  },
+  "refreshNow": {
+    "type": "button",
+    "label": "Refresh now (keep current block)",
+    "value": "Refresh now",
+    "group": "Block controls"
+  },
+  "startNewBlock": {
+    "type": "button",
+    "label": "Start new block (clear these 3 slots)",
+    "value": "Start new block",
+    "group": "Block controls"
+  }
+}

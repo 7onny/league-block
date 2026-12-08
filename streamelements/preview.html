@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>League block widget</title>
+  <link rel="stylesheet" href="/widget.css">
+  <link rel="stylesheet" href="/preview.css">
+  <script>window.LEAGUE_OVERLAY_ONLY = __OVERLAY_ONLY__;</script>
+  <script defer src="/widget.js"></script>
+  <script defer src="/preview.js"></script>
+</head>
+<body>
+  <main>
+    <section id="preview-controls" aria-label="Local widget settings">
+      <h1>League block</h1>
+      <p>Live preview · uses the same widget files as StreamElements.</p>
+      <form id="preview-form">
+        <label>Account name<input id="preview-account" required autocomplete="off"></label>
+        <label>Region<select id="preview-region"></select></label>
+        <label>Riot API key<input id="preview-key" type="password" autocomplete="off" placeholder="Leave blank to use .env"></label>
+        <label>Background colour<input id="preview-colour" type="color" value="#101722"></label>
+        <label>Font<input id="preview-font" value="Inter"></label>
+        <div class="preview-actions"><button type="submit">Apply settings</button><button id="preview-refresh" type="button">Refresh now</button><button id="preview-new-block" type="button">Start new block</button></div>
+      </form>
+      <p class="preview-help">The default block is the first three valid Solo/Duo games today, using Europe/London time. Start new block clears the slots and counts games started from now. Remakes never occupy a slot.</p>
+      <a id="overlay-link" href="/overlay">Open clean overlay</a>
+    </section>
+    <div id="preview-stage"><!-- WIDGET_HTML --></div>
+  </main>
+</body>
+</html>
