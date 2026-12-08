@@ -2,7 +2,7 @@
 <section id="league-block" aria-label="League three-game block" aria-busy="false">
   <header class="account-header">
     <div class="account-copy">
-      <div class="eyebrow">TODAY’S BLOCK <span id="league-region">EUW</span></div>
+      <div class="eyebrow">Today’s block <span id="league-region">EUW</span></div>
       <div class="account-identity">
         <div class="account-name"><span id="league-account">jonnyplayslive</span><span id="league-tag">#euw</span></div>
         <img id="league-avatar" class="account-avatar" width="32" height="32" alt="Account profile icon" hidden>
@@ -11,11 +11,11 @@
     <div class="rank"><div id="league-rank">Rank —</div><div id="league-rank-detail" class="rank-detail">Solo/Duo</div></div>
   </header>
   <div id="league-games" class="games" aria-label="Block games">
-    <div class="game pending" aria-label="Game 1, unplayed"><span class="game-number">1</span><span>Up next</span></div>
-    <div class="game pending" aria-label="Game 2, unplayed"><span class="game-number">2</span><span>Not played</span></div>
-    <div class="game pending" aria-label="Game 3, unplayed"><span class="game-number">3</span><span>Not played</span></div>
+    <div class="game pending next" aria-label="Game 1, next game, not started"><span class="game-sequence" aria-hidden="true">01</span><div class="game-body"><span class="pending-marker" aria-hidden="true">→</span><span class="pending-label">Next game</span></div></div>
+    <div class="game pending" aria-label="Game 2, unplayed"><span class="game-sequence" aria-hidden="true">02</span><div class="game-body"><span class="pending-marker" aria-hidden="true">–</span><span class="pending-label">Not played</span></div></div>
+    <div class="game pending" aria-label="Game 3, unplayed"><span class="game-sequence" aria-hidden="true">03</span><div class="game-body"><span class="pending-marker" aria-hidden="true">–</span><span class="pending-label">Not played</span></div></div>
   </div>
-  <footer class="block-footer"><span id="league-progress">0 OF 3 PLAYED</span><span id="league-record">0W / 0L</span></footer>
+  <footer class="block-footer" aria-live="polite" aria-atomic="true"><span id="league-progress">0 of 3 played</span><span id="league-record">0W / 0L</span></footer>
   <div class="update-row" hidden>
     <p id="league-status" role="status" aria-live="polite">Waiting for settings</p>
     <button id="league-refresh" type="button" aria-label="Refresh League account data now">↻ Refresh</button>

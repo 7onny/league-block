@@ -2,3 +2,5 @@
 account-data.json
 output/
 node_modules/
+.local-widget-settings.json*
+.tools/

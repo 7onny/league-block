@@ -14,15 +14,17 @@
   <main>
     <section id="preview-controls" aria-label="Local widget settings">
       <h1>League block</h1>
-      <p>Live preview · uses the same widget files as StreamElements.</p>
+      <p>Open this page in your regular web browser to change settings and replace your API key. OBS updates automatically; keep its source on the clean overlay.</p>
       <form id="preview-form">
         <label>Account name<input id="preview-account" required autocomplete="off"></label>
         <label>Region<select id="preview-region"></select></label>
-        <label>Riot API key<input id="preview-key" type="password" autocomplete="off" placeholder="Leave blank to use .env"></label>
+        <label>Riot API key<input id="preview-key" type="password" autocomplete="off" placeholder="Paste a new key, or leave blank to keep the current key"></label>
         <label>Background colour<input id="preview-colour" type="color" value="#101722"></label>
         <label>Font<input id="preview-font" value="Inter"></label>
-        <div class="preview-actions"><button type="submit">Apply settings</button><button id="preview-refresh" type="button">Refresh now</button><button id="preview-new-block" type="button">Start new block</button></div>
+        <div class="preview-actions"><button type="submit">Apply settings</button><button id="preview-refresh" type="button">Refresh now (this browser)</button><button id="preview-new-block" type="button">Start new block (this browser)</button></div>
       </form>
+      <p id="preview-save-status" role="status">Click Apply settings to save your account and appearance. OBS updates within a few seconds.</p>
+      <p class="preview-help">To replace an expired key, paste the new key above and click Apply settings. It is saved locally for the bridge and OBS immediately, with no restart required. Leave it blank to keep the current key. To refresh OBS, choose Refresh data from the bridge's tray menu. Block resets affect this browser only.</p>
       <p class="preview-help">The default block is the first three valid Solo/Duo games today, using Europe/London time. Start new block clears the slots and counts games started from now. Remakes never occupy a slot.</p>
       <a id="overlay-link" href="/overlay">Open clean overlay</a>
     </section>
