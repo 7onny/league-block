@@ -1,65 +1,100 @@
 html, body { margin: 0; padding: 0; background: transparent; }
-.widget-frame { box-sizing: border-box; width: 100%; max-width: 576px; padding: 12px 34px 38px 12px; }
+.widget-frame { box-sizing: border-box; width: 100%; max-width: 576px; padding: 12px 34px 38px 12px; container: league-widget / inline-size; }
 #league-block {
   --surface: #101722;
   --ink: #edf2f9;
-  --muted: #9baabe;
-  --tile: rgba(255, 255, 255, 0.055);
-  --rule: rgba(255, 255, 255, 0.12);
+  --muted: #a3b0c2;
+  --tile: rgba(255, 255, 255, .035);
+  --rule: rgba(255, 255, 255, .1);
+  --accent: #accfea;
+  --next-surface: rgba(143, 191, 228, .065);
+  --next-edge: rgba(143, 191, 228, .5);
+  --win: #92e2bf;
+  --loss: #f3a2b4;
+  --record-win: #92e2bf;
+  --record-loss: #f3a2b4;
+  --win-surface: rgba(113, 217, 171, .08);
+  --loss-surface: rgba(238, 133, 158, .08);
   --widget-font: "Inter", "Segoe UI", sans-serif;
   box-sizing: border-box;
   width: 100%;
   max-width: 530px;
-  padding: 18px 20px;
+  padding: 24px;
   border: 1px solid var(--rule);
   border-radius: 18px;
-  box-shadow: 8px 12px 24px rgba(0, 0, 0, .24), 2px 4px 8px rgba(0, 0, 0, .12);
+  box-shadow: 6px 10px 22px rgba(0, 0, 0, .18), 1px 3px 6px rgba(0, 0, 0, .1);
   background: var(--surface);
   color: var(--ink);
-  font-family: var(--widget-font);
-  font-size: 12px;
+  font: 400 12px/1.4 var(--widget-font);
+  -webkit-font-smoothing: antialiased;
 }
 #league-block * { box-sizing: border-box; }
-#league-block .account-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 17px; }
-#league-block .account-copy { min-width: 0; }
-#league-block .account-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
-#league-block .account-identity .account-name { min-width: 0; }
+#league-block .account-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 16px; margin-bottom: 16px; }
+#league-block .account-copy, #league-block .account-name { min-width: 0; }
+#league-block .account-identity { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#league-block .account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -.3px; }
 #league-block .account-avatar { flex: 0 0 32px; width: 32px; height: 32px; object-fit: cover; border-radius: 8px; border: 1px solid var(--rule); }
 #league-block .account-avatar[hidden] { display: none; }
-#league-block .eyebrow { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 10px; letter-spacing: 1.8px; margin-bottom: 7px; }
-#league-region { border: 1px solid var(--rule); border-radius: 4px; padding: 3px 5px; font-size: 9px; letter-spacing: .5px; }
-#league-block .account-name { font-size: 19px; font-weight: 600; letter-spacing: -.5px; overflow-wrap: anywhere; }
-#league-tag { margin-left: 3px; color: var(--muted); font-size: 13px; font-weight: 400; letter-spacing: 0; }
-#league-block .rank { flex-shrink: 0; text-align: right; font-size: 14px; font-weight: 600; }
-#league-block .rank-detail { margin-top: 4px; color: var(--muted); font-size: 11px; font-weight: 400; }
+#league-block .eyebrow { display: flex; align-items: baseline; gap: 8px; color: var(--muted); font-size: 11px; line-height: 16px; letter-spacing: .25px; margin-bottom: 4px; }
+#league-region { font-size: 11px; letter-spacing: 0; }
+#league-region::before { content: "·"; margin-right: 8px; }
+#league-tag { margin-left: 4px; color: var(--muted); font-size: 12px; font-weight: 400; letter-spacing: 0; }
+#league-block .rank { text-align: right; padding-bottom: 1px; font-size: 14px; line-height: 20px; font-weight: 600; }
+#league-block .rank-detail { margin-top: 4px; color: var(--muted); font-size: 11px; line-height: 16px; font-weight: 400; }
 #league-block .games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-#league-block .game { min-height: 56px; border-radius: 8px; background: var(--tile); overflow: hidden; }
-#league-block .completed { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; }
-#league-block .portrait { position: relative; width: 46px; height: 56px; display: grid; place-items: center; }
-#league-block .portrait-fallback { color: var(--muted); }
+#league-block .game { position: relative; min-width: 0; border: 1px solid var(--rule); border-radius: 8px; background: var(--tile); }
+#league-block .game.win { background: var(--win-surface); }
+#league-block .game.loss { background: var(--loss-surface); }
+#league-block .game.next { background: var(--next-surface); border-color: var(--next-edge); }
+#league-block .game-sequence { position: absolute; top: 4px; right: 6px; color: var(--pending-ink, var(--muted)); font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; }
+#league-block .game-body { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 64px; padding: 8px; }
+#league-block .portrait, #league-block .pending-marker { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 4px; overflow: hidden; background: var(--tile); }
+#league-block .portrait-fallback { color: var(--ink); font-size: 20px; font-weight: 600; }
 #league-block .portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-#league-block .game-copy { display: flex; flex-direction: column; gap: 5px; padding: 7px 9px; min-width: 0; }
-#league-block .champion-name { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#league-block .game-result { font-size: 10px; font-weight: 600; letter-spacing: .8px; }
-#league-block .win .game-result, #league-block .record-win { color: var(--win, #8de1ba); }
-#league-block .loss .game-result, #league-block .record-loss { color: var(--loss, #f2a0b0); }
-#league-block .record-separator { color: var(--muted); }
-#league-block .pending { display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--muted); font-size: 10px; }
-#league-block .game-number { display: grid; place-items: center; width: 23px; height: 23px; border: 1px solid var(--rule); border-radius: 50%; font-size: 12px; }
-#league-block .block-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; font-variant-numeric: tabular-nums; }
-#league-progress { color: var(--muted); font-size: 10px; letter-spacing: 1.2px; }
+#league-block .game-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+#league-block .champion-name { font-size: 12px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#league-block .game-result { font-size: 14px; line-height: 20px; font-weight: 600; }
+#league-block .win .game-result { color: var(--win); }
+#league-block .loss .game-result { color: var(--loss); }
+#league-block .win .champion-name { color: var(--win-detail, var(--ink)); }
+#league-block .loss .champion-name { color: var(--loss-detail, var(--ink)); }
+#league-block .win .game-sequence { color: var(--win); }
+#league-block .loss .game-sequence { color: var(--loss); }
+#league-block .pending-marker { color: var(--muted); font-size: 20px; background: transparent; }
+#league-block .next .pending-marker { color: var(--accent); }
+#league-block .pending-label { color: var(--pending-ink, var(--muted)); font-size: 12px; line-height: 16px; }
+#league-block .next .pending-label { color: var(--accent); font-weight: 600; }
+#league-block .next .game-sequence { color: var(--accent); }
+#league-block .block-footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 16px; font-variant-numeric: tabular-nums; }
+#league-progress { color: var(--muted); font-size: 12px; line-height: 16px; }
+#league-block.is-complete #league-progress { color: var(--ink); font-weight: 600; }
+#league-block.is-complete #league-progress::after { content: "✓"; color: var(--accent); margin-left: 8px; }
+#league-record { white-space: nowrap; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -.5px; }
+#league-block .record-win { color: var(--record-win); }
+#league-block .record-loss { color: var(--record-loss); }
+#league-block .record-separator { color: var(--muted); font-weight: 400; margin: 0 4px; }
+#league-block .result-arrived { animation: league-result-reveal 220ms ease-out both; }
+@keyframes league-result-reveal { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 #league-block .update-row { display: none; }
 #league-status { margin: 0; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
 #league-status:empty { display: none; }
-#league-refresh { flex-shrink: 0; padding: 3px 7px; margin: -3px -7px 0 0; border: none; border-radius: 5px; background: transparent; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; }
+#league-refresh { flex-shrink: 0; padding: 4px 8px; border: none; border-radius: 4px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
 #league-refresh:hover { background: var(--tile); color: var(--ink); }
 #league-refresh:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-@media (max-width: 400px) {
+/* The box size, not the browser-source viewport, chooses the compact layout. */
+@container league-widget (max-width: 399px) {
   #league-block { padding: 16px; }
-  #league-block .account-header { flex-wrap: wrap; align-items: flex-start; }
-  #league-block .pending { flex-direction: column; gap: 4px; }
-  #league-block .completed { grid-template-columns: 34px minmax(0, 1fr); }
-  #league-block .portrait { width: 34px; }
-  #league-block .game-copy { padding: 6px; }
+  #league-block .account-header { gap: 8px; align-items: end; }
+  #league-block .account-name { font-size: 17px; }
+  #league-block .rank { font-size: 13px; }
+  #league-block .queue-label, #league-tag, #league-region { display: none; }
+  #league-block .game-body { display: flex; flex-direction: column; justify-content: center; gap: 8px; min-height: 104px; padding: 16px 8px 12px; }
+  #league-block .game-copy { align-items: center; gap: 0; }
+  #league-block .champion-name { display: none; }
+  #league-block .pending-label { text-align: center; font-size: 11px; white-space: nowrap; }
+  #league-block .block-footer { gap: 8px; }
+  #league-progress { font-size: 11px; }
 }
-@media (pointer: coarse) { #league-refresh { min-height: 44px; margin-top: -9px; } }
+@media (prefers-reduced-motion: reduce) {
+  #league-block .result-arrived { animation: none; }
+}

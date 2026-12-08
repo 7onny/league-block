@@ -55,7 +55,7 @@ try {
   });
   assert.equal(avatarPlacement.width, 32);
   assert.equal(avatarPlacement.height, 32);
-  assert.equal(avatarPlacement.gap, 10, 'avatar sits immediately beside the name');
+  assert.equal(avatarPlacement.gap, 8, 'avatar sits immediately beside the name');
   const originalStart = calls[0].startedAt;
   await page.evaluate(() => window.LeagueBlockWidget.refresh());
   await page.waitForFunction(() => document.getElementById('league-status').textContent.startsWith('Updated'));

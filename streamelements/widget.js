@@ -25,6 +25,9 @@
   let retryAt = 0;
   let paused = false;
   let lastCommand = '';
+  let renderedIdentity = null;
+  let hasResultBaseline = false;
+  let seenResultIds = new Set();
   const POLL_MS = 60000;
   let trayVersion = null;
   let trayPollBusy = false;
@@ -58,13 +61,41 @@
 
     // Use the browser's resolved RGB value to keep text readable on light colours too.
     const rgb = getComputedStyle(root).backgroundColor.match(/[\d.]+/g);
-    const light = rgb && Number(rgb[3] ?? 1) > 0.5 &&
-      (0.2126 * Number(rgb[0]) + 0.7152 * Number(rgb[1]) + 0.0722 * Number(rgb[2])) > 160;
-    root.style.setProperty('--ink', light ? '#17253a' : '#edf2f9');
-    root.style.setProperty('--muted', light ? '#526276' : '#9baabe');
-    root.style.setProperty('--win', light ? '#08724d' : '#8de1ba');
-    root.style.setProperty('--loss', light ? '#a8324d' : '#f2a0b0');
-    root.style.setProperty('--tile', light ? 'rgba(0,0,0,0.045)' : 'rgba(255,255,255,0.055)');
+    const blend = (base, tint, amount) => base.map((channel, i) => channel * (1 - amount) + tint[i] * amount);
+    const hex = value => value.match(/[a-f\d]{2}/gi).map(channel => parseInt(channel, 16));
+    const background = rgb ? blend([16, 23, 34], rgb.slice(0, 3).map(Number), Number(rgb[3] ?? 1)) : [16, 23, 34];
+    const luminance = colour => colour.map(channel => channel / 255).map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4).reduce((sum, channel, i) => sum + channel * [.2126, .7152, .0722][i], 0);
+    const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + .05) / (Math.min(luminance(a), luminance(b)) + .05);
+    const readable = (preferred, surface = background) => {
+      const colour = hex(preferred);
+      const target = contrast(surface, [0, 0, 0]) > contrast(surface, [255, 255, 255]) ? [0, 0, 0] : [255, 255, 255];
+      for (let amount = 0; amount <= 1.001; amount += .04) {
+        const candidate = blend(colour, target, amount).map(Math.round);
+        if (contrast(candidate, surface) >= 4.6) return `rgb(${candidate.join(',')})`;
+      }
+      return `rgb(${target.join(',')})`;
+    };
+    const light = contrast(background, hex('#17253a')) > contrast(background, hex('#edf2f9'));
+    const ink = light ? '#17253a' : '#edf2f9';
+    const muted = light ? '#526276' : '#a3b0c2';
+    const win = light ? '#08724d' : '#92e2bf';
+    const loss = light ? '#a8324d' : '#f3a2b4';
+    const winSurface = blend(background, [113, 217, 171], .08);
+    const lossSurface = blend(background, [238, 133, 158], .08);
+    const nextTint = light ? [48, 116, 156] : [143, 191, 228];
+    root.style.setProperty('--ink', readable(ink));
+    root.style.setProperty('--muted', readable(muted));
+    root.style.setProperty('--win', readable(win, winSurface));
+    root.style.setProperty('--loss', readable(loss, lossSurface));
+    root.style.setProperty('--win-detail', readable(ink, winSurface));
+    root.style.setProperty('--loss-detail', readable(ink, lossSurface));
+    root.style.setProperty('--record-win', readable(win));
+    root.style.setProperty('--record-loss', readable(loss));
+    root.style.setProperty('--pending-ink', readable(muted, blend(background, light ? [0, 0, 0] : [255, 255, 255], .035)));
+    root.style.setProperty('--accent', readable(light ? '#245f82' : '#accfea', blend(background, nextTint, .065)));
+    root.style.setProperty('--next-surface', `rgba(${nextTint.join(',')},.065)`);
+    root.style.setProperty('--next-edge', `rgba(${nextTint.join(',')},.5)`);
+    root.style.setProperty('--tile', light ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.035)');
     root.style.setProperty('--rule', light ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.12)');
 
     const candidate = String(fields.font || 'Inter').trim();
@@ -121,6 +152,12 @@
 
   function render() {
     const snapshot = block?.snapshot;
+    const identity = block ? `${block.day}:${block.startedAt}` : null;
+    if (identity !== renderedIdentity) {
+      renderedIdentity = identity;
+      hasResultBaseline = false;
+      seenResultIds = new Set();
+    }
     const avatarUrl = snapshot?.account?.profileIconUrl;
     const validAvatar = typeof avatarUrl === 'string' && /^https:\/\/ddragon\.leagueoflegends\.com\/cdn\/\d+\.\d+\.\d+\/img\/profileicon\/\d+\.png$/.test(avatarUrl);
     avatar.hidden = !validAvatar || avatarUrl === failedAvatarUrl;
@@ -135,19 +172,40 @@
     const tier = rank?.tier ? rank.tier[0] + rank.tier.slice(1).toLowerCase() : '';
     document.getElementById('league-rank').textContent = snapshot ?
       (rank ? `${tier}${['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(rank.tier) ? '' : ` ${rank.division}`}` : 'Unranked') : 'Rank —';
-    document.getElementById('league-rank-detail').textContent = rank ? `${rank.lp} LP · Solo/Duo` : 'Solo/Duo';
+    const rankDetails = [element('span', '', rank ? `${rank.lp} LP` : 'Solo/Duo')];
+    if (rank) rankDetails.push(element('span', 'queue-label', ' · Solo/Duo'));
+    document.getElementById('league-rank-detail').replaceChildren(...rankDetails);
+    const previousSlots = new Map(Array.from(document.querySelectorAll('#league-games .completed'), slot => [slot.dataset.matchId, slot]));
     const slots = [];
     for (let i = 0; i < 3; i++) {
       const game = games[i];
       if (!game) {
-        const slot = element('div', 'game pending');
-        slot.setAttribute('aria-label', `Game ${i + 1}, unplayed`);
-        slot.append(element('span', 'game-number', String(i + 1)), element('span', '', i === games.length ? 'Up next' : 'Not played'));
+        const next = i === games.length;
+        const slot = element('div', `game pending${next ? ' next' : ''}`);
+        slot.setAttribute('aria-label', `Game ${i + 1}, ${next ? 'next game, not started' : 'unplayed'}`);
+        const sequence = element('span', 'game-sequence', String(i + 1).padStart(2, '0'));
+        sequence.setAttribute('aria-hidden', 'true');
+        const marker = element('span', 'pending-marker', next ? '→' : '–');
+        marker.setAttribute('aria-hidden', 'true');
+        const body = element('div', 'game-body');
+        body.append(marker, element('span', 'pending-label', next ? 'Next game' : 'Not played'));
+        slot.append(sequence, body);
         slots.push(slot);
         continue;
       }
+      const matchId = String(game.id ?? i);
+      const contentKey = JSON.stringify([i, game.champion, game.win, game.iconUrl]);
+      const previous = previousSlots.get(matchId);
+      if (previous?.dataset.contentKey === contentKey) {
+        slots.push(previous);
+        continue;
+      }
       const slot = element('div', `game completed ${game.win ? 'win' : 'loss'}`);
+      slot.dataset.matchId = matchId;
+      slot.dataset.contentKey = contentKey;
       slot.setAttribute('aria-label', `Game ${i + 1}, ${game.champion}, ${game.win ? 'win' : 'loss'}`);
+      const sequence = element('span', 'game-sequence', String(i + 1).padStart(2, '0'));
+      sequence.setAttribute('aria-hidden', 'true');
       const portrait = element('div', 'portrait');
       portrait.append(element('span', 'portrait-fallback', String(game.champion || '?').slice(0, 1)));
       if (typeof game.iconUrl === 'string' && /^https:\/\/ddragon\.leagueoflegends\.com\/cdn\/\d+\.\d+\.\d+\/img\/champion\/[A-Za-z0-9]+\.png$/.test(game.iconUrl)) {
@@ -158,14 +216,41 @@
         portrait.append(image);
       }
       const copy = element('div', 'game-copy');
-      copy.append(element('span', 'champion-name', game.champion), element('span', 'game-result', game.win ? 'WIN' : 'LOSS'));
-      slot.append(portrait, copy);
+      const championName = element('span', 'champion-name', game.champion);
+      championName.title = game.champion;
+      copy.append(element('span', 'game-result', game.win ? 'WIN' : 'LOSS'), championName);
+      const body = element('div', 'game-body');
+      body.append(portrait, copy);
+      slot.append(sequence, body);
+      if (hasResultBaseline && !seenResultIds.has(matchId) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        slot.classList.add('result-arrived');
+        slot.addEventListener('animationend', () => slot.classList.remove('result-arrived'), { once: true });
+      }
       slots.push(slot);
     }
-    document.getElementById('league-games').replaceChildren(...slots);
+    // Keep an unchanged result in place even during its reveal animation.
+    const container = document.getElementById('league-games');
+    slots.forEach((slot, i) => {
+      const current = container.children[i];
+      if (current === slot) return;
+      if (current) container.replaceChild(slot, current);
+      else container.append(slot);
+    });
     const wins = games.filter(game => game.win).length;
-    document.getElementById('league-progress').textContent = games.length === 3 ? 'BLOCK COMPLETE · 3/3' : `${games.length} OF 3 PLAYED`;
-    document.getElementById('league-record').replaceChildren(element('span', 'record-win', `${wins}W`), element('span', 'record-separator', ' / '), element('span', 'record-loss', `${games.length - wins}L`));
+    const progress = games.length === 3 ? 'Block complete' : `${games.length} of 3 played`;
+    const progressLabel = document.getElementById('league-progress');
+    if (progressLabel.textContent !== progress) progressLabel.textContent = progress;
+    const record = document.getElementById('league-record');
+    const recordKey = `${wins}:${games.length - wins}`;
+    if (record.dataset.value !== recordKey) {
+      record.replaceChildren(element('span', 'record-win', `${wins}W`), element('span', 'record-separator', ' / '), element('span', 'record-loss', `${games.length - wins}L`));
+      record.dataset.value = recordKey;
+    }
+    root.classList.toggle('is-complete', games.length === 3);
+    if (snapshot) {
+      hasResultBaseline = true;
+      games.forEach((game, i) => seenResultIds.add(String(game.id ?? i)));
+    }
   }
 
   function schedule(delay = POLL_MS) {
@@ -288,6 +373,7 @@
 
     // Never put field data into HTML, log it, or persist the Riot key in SE_API.store.
     document.getElementById('league-account').textContent = separator > 0 ? gameName : accountName;
+    document.getElementById('league-account').parentElement.title = accountName;
     document.getElementById('league-tag').textContent = separator > 0 ? `#${tagLine}` : '';
     document.getElementById('league-region').textContent = region.toUpperCase();
 

@@ -1,14 +1,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { createWidgetServer } from '../server/server.mjs';
 
-async function bridge(t) {
+async function bridge(t, options = {}) {
   const received = [];
-  const server = createWidgetServer({ apiKey: 'RGAPI-server-test', client: { async block(input, key) { received.push({ input, key }); return { games: [], rank: null }; } } });
+  const server = createWidgetServer({ ...options, apiKey: 'RGAPI-server-test', client: { async block(input, key) { received.push({ input, key }); return { games: [], rank: null }; } } });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
   return { base: `http://127.0.0.1:${server.address().port}`, received };
 }
+
+test('preview settings reach independent overlay clients, survive restart, and exclude credentials', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'league-settings-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(path.join(directory, '.env'), 'OTHER_SETTING=keep\nRIOT_API_KEY=RGAPI-old\n');
+  const { base, received } = await bridge(t, { directory });
+  const settings = { accountName: 'Different#EUW', region: 'euw', backgroundColour: '#123456', font: 'Inter' };
+  const post = (origin, input = settings) => fetch(`${base}/api/settings`, { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
+  assert.equal((await post('https://streamelements.com')).status, 403);
+  assert.equal((await post(base, {})).status, 400);
+  assert.equal((await post(base, { ...settings, riotApiKey: 'invalid-key' })).status, 400);
+  assert.equal((await post(base, { ...settings, riotApiKey: 'RGAPI-replacement-test' })).status, 200);
+  assert.deepEqual(await (await fetch(`${base}/api/settings`)).json(), settings);
+  const envContent = await readFile(path.join(directory, '.env'), 'utf8');
+  assert.ok(envContent.includes('OTHER_SETTING=keep'));
+  assert.ok(envContent.includes('RIOT_API_KEY=RGAPI-replacement-test'));
+  assert.ok(!envContent.includes('RGAPI-old'));
+  assert.equal((await post(base, { ...settings, riotApiKey: '' })).status, 200);
+  await fetch(`${base}/api/block`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  assert.equal(received.at(-1).key, 'RGAPI-replacement-test');
+  assert.equal((await (await fetch(`${base}/api/refresh-version`)).json()).version, 1);
+  const restarted = await bridge(t, { directory });
+  assert.deepEqual(await (await fetch(`${restarted.base}/api/settings`)).json(), settings);
+});
 
 test('tray refresh signals connected widgets and rejects browser control requests', async t => {
   const { base } = await bridge(t);

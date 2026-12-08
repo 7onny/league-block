@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile, rename } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { ApiError, RiotClient } from './riot-client.mjs';
@@ -41,6 +41,11 @@ async function jsonBody(request) {
 
 export function createWidgetServer({ client = new RiotClient(), apiKey = '', directory = projectRoot } = {}) {
   let refreshVersion = 0;
+  const settingsPath = path.join(directory, '.local-widget-settings.json');
+  let settingsTask = readFile(settingsPath, 'utf8').then(JSON.parse).catch(error => {
+    if (error.code === 'ENOENT') return {};
+    throw error;
+  });
   return http.createServer(async (request, response) => {
     const origin = request.headers.origin;
     const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin' };
@@ -61,6 +66,35 @@ export function createWidgetServer({ client = new RiotClient(), apiKey = '', dir
       const pathname = new URL(request.url, 'http://127.0.0.1').pathname;
       if (request.method === 'OPTIONS') { response.writeHead(204, headers); return response.end(); }
       if (request.method === 'GET' && pathname === '/health') return json(200, { ok: true, configured: Boolean(apiKey), service: 'league-block-bridge' });
+      if (request.method === 'GET' && pathname === '/api/settings') return json(200, await settingsTask);
+      if (request.method === 'POST' && pathname === '/api/settings') {
+        if (origin && origin !== `http://${request.headers.host}`) return json(403, { error: { code: 'LOCAL_CONTROL_ONLY', message: 'Change settings in the local preview.' } });
+        if (!request.headers['content-type']?.startsWith('application/json')) throw new ApiError(415, 'INVALID_CONTENT_TYPE', 'Use application/json.');
+        const input = await jsonBody(request);
+        const newKey = String(input?.riotApiKey || '').trim();
+        if (newKey && !/^RGAPI-[a-zA-Z0-9-]+$/.test(newKey)) throw new ApiError(400, 'INVALID_KEY', 'Enter a valid Riot API key.');
+        const settings = {};
+        for (const field of ['accountName', 'region', 'backgroundColour', 'font']) {
+          if (typeof input?.[field] !== 'string' || input[field].length > 100) throw new ApiError(400, 'INVALID_SETTINGS', 'Invalid preview settings.');
+          settings[field] = input[field];
+        }
+        const save = settingsTask.catch(() => ({})).then(async () => {
+          if (newKey) {
+            const envPath = path.join(directory, '.env');
+            let content = '';
+            try { content = await readFile(envPath, 'utf8'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+            const lines = content.split(/\r?\n/).filter(line => !/^\s*RIOT_API_KEY\s*=/.test(line));
+            await writeFile(envPath, `${lines.filter((line, i) => line || i < lines.length - 1).join('\n')}\nRIOT_API_KEY=${newKey}\n`, 'utf8');
+            apiKey = newKey;
+            refreshVersion++;
+          }
+          await writeFile(`${settingsPath}.tmp`, JSON.stringify(settings), 'utf8');
+          await rename(`${settingsPath}.tmp`, settingsPath);
+          return settings;
+        });
+        settingsTask = save.catch(() => ({}));
+        return json(200, await save);
+      }
       if (request.method === 'GET' && pathname === '/api/refresh-version') return json(200, { version: refreshVersion });
       if (request.method === 'POST' && pathname === '/api/refresh') {
         if (origin) return json(403, { error: { code: 'LOCAL_CONTROL_ONLY', message: 'Use the local tray menu.' } });
