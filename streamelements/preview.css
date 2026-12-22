@@ -2,6 +2,16 @@ body:not(.overlay-only) { background: #0a1019; color: #edf2f9; font: 14px/1.5 "S
 body:not(.overlay-only) main { max-width: 900px; margin: 36px auto; padding: 0 20px; }
 #preview-controls h1 { font-size: 23px; font-weight: 600; margin: 0 0 5px; }
 #preview-controls p { color: #aab7c9; margin: 0 0 20px; }
+#api-key-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px 12px; padding: 16px; margin-bottom: 24px; border: 1px solid #39465a; border-radius: 10px; background: #101a28; }
+#api-key-form label { display: flex; flex-direction: column; gap: 6px; }
+#api-key-form input, #api-key-form button { box-sizing: border-box; min-height: 40px; padding: 8px 12px; border: 1px solid #52677f; border-radius: 7px; color: #edf2f9; background: #162131; font: inherit; }
+#api-key-form input { width: 100%; min-width: 0; }
+#api-key-form button { cursor: pointer; background: #245575; }
+#api-key-form button:hover { background: #2e668b; }
+#api-key-form button:disabled { cursor: wait; opacity: .65; }
+#api-key-form p { grid-column: 1 / -1; margin: 0; font-size: 12px; }
+#api-key-form #preview-key-status { color: #c8dbe9; }
+#api-key-form #preview-key-status[data-error=true] { color: #f3a2b4; }
 #preview-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
 #preview-form label { display: flex; flex-direction: column; gap: 5px; }
 #preview-form input, #preview-form select, #preview-form button { min-height: 38px; box-sizing: border-box; padding: 8px 10px; border: 1px solid #39465a; border-radius: 7px; color: #edf2f9; background: #162131; font: inherit; width: 100%; }
@@ -15,3 +25,4 @@ body:not(.overlay-only) main { max-width: 900px; margin: 36px auto; padding: 0 2
 .overlay-only #preview-controls { display: none; }
 .overlay-only #preview-stage { margin: 0; }
 @media(max-width: 540px) { #preview-form { grid-template-columns: 1fr; } body:not(.overlay-only) main { margin: 20px auto; padding: 0 12px; } }
+@media(max-width: 440px) { #api-key-form { grid-template-columns: 1fr; } #api-key-form button { width: 100%; } }

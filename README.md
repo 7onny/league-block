@@ -16,18 +16,15 @@ You need a Windows PC with [OBS Studio](https://obsproject.com/download), an int
 
 1. Double-click **Start League Bridge.vbs** in the project folder.
 2. Right-click its tray icon and choose **Open preview** to open the settings page in your regular web browser.
-3. Paste your key into **Riot API key**, choose your account and click **Apply settings**. The bridge saves the key locally in `.env` and uses it for OBS immediately. The field clears after saving; leaving it blank keeps the current key. Keep your actual key private.
+3. Paste your key into **Riot API key** and press **Enter**, or click **Update key**. The bridge checks the key with Riot, saves it locally in `.env`, and refreshes the preview and connected OBS sources. The field clears after a successful save. Keep your actual key private.
 
-Riot's development keys expire every **24 hours**. When yours expires, open the preview in your browser, paste a fresh key and click **Apply settings**. No bridge restart is needed. [Riot's key guide](https://developer.riotgames.com/docs/portal#api-keys).
+Riot's development keys expire every **24 hours**. Each day, open the preview in your browser, paste a fresh key and press **Enter**. Wait for **API key updated**; OBS picks it up within a few seconds, even if its old key had expired. Your game block is kept and no bridge restart is needed. If Riot rejects the replacement, the saved key is kept and the page explains what to do. [Riot's key guide](https://developer.riotgames.com/docs/portal#api-keys).
 
-## 3. Start the bridge and choose your account
+## 3. Choose your account and appearance
 
-1. Double-click **`Start League Bridge.vbs`** in the project folder.
-2. Look for **League Widget Bridge** beside the Windows clock. It may be inside the hidden-icons arrow. No terminal window needs to stay open.
-3. Right-click the icon and choose **Open preview**, or open [the settings and preview page](http://127.0.0.1:8787/).
-4. Enter your **Account name**, including the `#tag`, such as `jonnyplayslive#euw`. Select the account's **Region**; EUW is the default.
-5. Choose a **Background colour** and **Font**. Leave **Riot API key** blank to keep the saved key, or paste a replacement.
-6. Click **Apply settings**. You should see a saved-settings message and your account's name, avatar and rank in the preview. Empty game slots are normal if you have not played today.
+1. In the same [settings and preview page](http://127.0.0.1:8787/), enter your **Account name**, including the `#tag`, such as `jonnyplayslive#euw`. Select the account's **Region**; EUW is the default.
+2. Choose a **Background colour** and **Font**.
+3. Click **Apply settings**. You should see a saved-settings message and your account's name, avatar and rank in the preview. Empty game slots are normal if you have not played today.
 
 Account, region, colour and font are saved automatically when you click **Apply settings**. OBS picks up these changes within a few seconds, including after you restart the bridge.
 
@@ -81,7 +78,7 @@ Use the preview page in your regular browser for account, appearance and API key
 | The settings page will not open | Start **Start League Bridge.vbs**. The bridge and OBS need to run on the same PC. |
 | The launcher says Node.js is missing | Install the Node.js LTS Windows installer, then reopen the launcher. |
 | “A bridge is already running” | Use its existing tray icon. If you started it in a terminal, stop that copy with **Ctrl+C** before using the launcher. |
-| The API key is rejected, or rank never loads | Open the preview in your regular browser, paste a fresh Riot key and click **Apply settings**. The bridge and OBS use it immediately. |
+| The API key is rejected, or rank never loads | Open the preview in your regular browser, paste a fresh Riot key and press **Enter**. Wait for **API key updated**. The preview and OBS refresh using it without clearing the block. |
 | The account cannot be found | Check the full `name#tag` and the selected region. The #tag does not select the region. |
 | OBS shows settings controls | Change the Browser source URL to `http://127.0.0.1:8787/overlay`. |
 | The widget is hidden or cropped | Check the source is visible and above the game capture. Set its size to **590 × 290** and leave room for the shadow. |
@@ -93,6 +90,8 @@ Use the preview page in your regular browser for account, appearance and API key
 [StreamElements installation](streamelements/README.md) is available if you prefer to manage the widget there. The OBS setup above uses the local Browser source directly.
 
 For development, see [the design notes and browser checks](DESIGN-REWORK.md). The app has no npm dependencies. Backend checks run with `node --test tests/*.test.mjs`.
+
+After installing an updated version of the app, quit and reopen the bridge once to load its new code, then reload the preview. Replacing the daily API key through the preview does not require restarting it. `scripts/check-key-update.mjs` tests Enter submission with an independent OBS-style browser context, including expired-key recovery, rate limits and preservation of block progress. It uses Playwright in the same way as the other browser checks.
 
 If the Windows launcher is unavailable, open a terminal in the project folder and run `node server/server.mjs`. Keep that terminal open while using the widget; **Ctrl+C** stops it.
 

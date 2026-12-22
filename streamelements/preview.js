@@ -1,6 +1,58 @@
 (async () => {
   'use strict';
   if (window.LEAGUE_OVERLAY_ONLY) document.body.classList.add('overlay-only');
+  const byId = id => document.getElementById(id);
+  const keyForm = byId('api-key-form');
+  const keyInput = byId('preview-key');
+  const keyButton = byId('preview-save-key');
+  const keyStatus = byId('preview-key-status');
+  let savingKey = false;
+  let keySubmitted = false;
+  // Bind before requesting account settings so Enter works as soon as the page is ready.
+  keyForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (savingKey) return;
+    const apiKey = keyInput.value.trim();
+    if (!apiKey) { keyStatus.textContent = 'Paste a new key first. Your saved key has been kept.'; return; }
+    keySubmitted = true;
+    savingKey = true;
+    keyButton.disabled = true;
+    keyForm.setAttribute('aria-busy', 'true');
+    keyStatus.dataset.error = 'false';
+    keyStatus.textContent = 'Checking and saving your new key…';
+    try {
+      const response = await fetch('/api/key', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey }), signal: AbortSignal.timeout(20000)
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        if (data.error?.code === 'RIOT_KEY_REJECTED' || data.error?.code === 'INVALID_KEY') throw new Error('Riot did not accept that key. Check the copied key and try again. Your saved key has been kept.');
+        if (data.error?.code === 'RATE_LIMITED') throw new Error('Riot asked us to wait. Try again shortly; your saved key has been kept.');
+        throw new Error('Could not save that key. Check the bridge is running and try again.');
+      }
+      keyInput.value = '';
+      keyStatus.textContent = 'API key updated. The preview and connected OBS sources are refreshing.';
+      // Start the preview immediately; OBS receives the bridge refresh signal.
+      window.LeagueBlockWidget.refresh();
+    } catch (error) {
+      keyStatus.dataset.error = 'true';
+      keyStatus.textContent = error.name === 'AbortError' || error instanceof TypeError
+        ? 'Could not confirm the update. Check the bridge is running and try again.' : error.message;
+    } finally {
+      savingKey = false;
+      keyButton.disabled = false;
+      keyForm.setAttribute('aria-busy', 'false');
+    }
+  });
+  if (!window.LEAGUE_OVERLAY_ONLY) {
+    fetch('/health', { cache: 'no-store', signal: AbortSignal.timeout(2500) })
+      .then(response => response.json())
+      .then(health => {
+        if (!keySubmitted) keyStatus.textContent = health.configured ? 'A key is saved. Paste a new key whenever it expires.' : 'No key saved yet. Paste your Riot API key to connect.';
+      })
+      .catch(() => { if (!keySubmitted) keyStatus.textContent = 'Paste your Riot API key to update the connection.'; });
+  }
   const response = await fetch('/fields.json');
   const fields = await response.json();
   const values = Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value]));
@@ -18,7 +70,6 @@
     if (params.has('background')) values.backgroundColour = params.get('background');
     if (params.has('font')) values.font = params.get('font');
   }
-  const byId = id => document.getElementById(id);
   byId('preview-account').value = values.accountName;
   byId('preview-colour').value = values.backgroundColour;
   byId('preview-font').value = values.font;
@@ -40,11 +91,10 @@
   }
   byId('preview-form').addEventListener('submit', async event => {
     event.preventDefault();
-    const settings = { accountName: byId('preview-account').value, region: byId('preview-region').value, backgroundColour: byId('preview-colour').value, font: byId('preview-font').value, riotApiKey: byId('preview-key').value };
+    const settings = { accountName: byId('preview-account').value, region: byId('preview-region').value, backgroundColour: byId('preview-colour').value, font: byId('preview-font').value };
     try {
       const result = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings) });
       if (!result.ok) throw new Error('Save failed');
-      byId('preview-key').value = '';
       apply();
       byId('preview-save-status').textContent = 'Saved · OBS updates within a few seconds.';
     } catch {
