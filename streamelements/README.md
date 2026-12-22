@@ -43,9 +43,9 @@ The display updates every minute. Riot can take time to publish a result, and ma
 
 ## Keys and troubleshooting
 
-Manage the bridge's Riot key through the local preview in your regular browser: paste a replacement and click **Apply settings**. It is saved locally in `.env`. Leave the StreamElements widget key blank so it uses the bridge key. A key entered in StreamElements overrides the bridge key; its masked field does not make it secret. The widget does not display the key or save it to the shared StreamElements store.
+Manage the bridge's Riot key through the local preview in your regular browser: paste a replacement into **Riot API key** and press **Enter**, or click **Update key**. Riot checks the key before it is saved locally in `.env`, and connected widgets refresh while keeping their current block. Leave the StreamElements widget key blank so it uses the bridge key. A key entered in StreamElements overrides the bridge key; its masked field does not make it secret. The widget does not display the key or save it to the shared StreamElements store.
 
-If Riot rejects a development key, replace it through the local preview; these keys expire every 24 hours. No restart is required when applying a key there. For connection, account and launcher issues, see [the main troubleshooting table](../README.md#if-something-is-wrong).
+If Riot rejects a development key, replace it through the local preview; these keys expire every 24 hours. No restart is required when applying a key there. A rejected replacement leaves the saved key unchanged. For connection, account and launcher issues, see [the main troubleshooting table](../README.md#if-something-is-wrong).
 
 An existing installation needs updated HTML, CSS and JS copied into the corresponding editor tabs after a design update. Recopy FIELDS when settings or controls change.
 

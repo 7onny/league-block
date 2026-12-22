@@ -30,6 +30,7 @@
   let seenResultIds = new Set();
   const POLL_MS = 60000;
   let trayVersion = null;
+  let trayKeyVersion = 0;
   let trayPollBusy = false;
   setInterval(async () => {
     if (!connectionSettings || trayPollBusy) return;
@@ -38,11 +39,14 @@
     try {
       const response = await fetch(`${settings.bridgeUrl}/api/refresh-version`, { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(2500) });
       if (!response.ok) return;
-      const { version } = await response.json();
+      const { version, keyVersion } = await response.json();
       if (settings !== connectionSettings || !Number.isInteger(version)) return;
       const changed = trayVersion !== null && trayVersion !== version;
+      const keyChanged = Number.isInteger(keyVersion) && keyVersion > 0 && trayKeyVersion !== keyVersion;
       trayVersion = version;
-      if (changed) command('refresh', false);
+      if (Number.isInteger(keyVersion)) trayKeyVersion = keyVersion;
+      if (keyChanged) retryAt = 0; // A previous credential's cooldown does not apply to its replacement.
+      if (changed || keyChanged) command('refresh', false);
     } catch { /* Normal refresh reports connection errors. */ }
     finally { trayPollBusy = false; }
   }, 3000);
@@ -346,6 +350,7 @@
 
   async function applySettings(fields) {
     trayVersion = null;
+    trayKeyVersion = 0;
     const settingsGeneration = ++generation;
     ++requestId;
     clearTimeout(timer);

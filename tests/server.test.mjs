@@ -4,10 +4,12 @@ import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createWidgetServer } from '../server/server.mjs';
+import { ApiError } from '../server/riot-client.mjs';
 
 async function bridge(t, options = {}) {
   const received = [];
-  const server = createWidgetServer({ ...options, apiKey: 'RGAPI-server-test', client: { async block(input, key) { received.push({ input, key }); return { games: [], rank: null }; } } });
+  const client = options.client || { async validateKey() {}, async block(input, key) { received.push({ input, key }); return { games: [], rank: null }; } };
+  const server = createWidgetServer({ ...options, apiKey: 'RGAPI-server-test', client });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
   return { base: `http://127.0.0.1:${server.address().port}`, received };
@@ -45,6 +47,61 @@ test('tray refresh signals connected widgets and rejects browser control request
   assert.equal(await version(), 0);
   assert.equal((await fetch(`${base}/api/refresh`, { method: 'POST' })).status, 200);
   assert.equal(await version(), 1);
+});
+
+test('key-only updates validate, preserve settings, persist across restart and never return the key', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'league-key-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(path.join(directory, '.env'), '# Keep this comment\r\nOTHER_SETTING=keep\r\nRIOT_API_KEY=RGAPI-old\r\n');
+  const checked = [];
+  const { base, received } = await bridge(t, { directory, client: {
+    async validateKey(key) { checked.push(key); },
+    async block(input, key) { received.push({ input, key }); return { games: [] }; }
+  } });
+  const response = await fetch(`${base}/api/key`, { method: 'POST', headers: { Origin: base, 'Content-Type': 'application/json' }, body: JSON.stringify({ apiKey: '  RGAPI-new-key  ' }) });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { updated: true });
+  assert.deepEqual(checked, ['RGAPI-new-key']);
+  assert.equal(await readFile(path.join(directory, '.env'), 'utf8'), '# Keep this comment\r\nOTHER_SETTING=keep\r\nRIOT_API_KEY=RGAPI-new-key\r\n');
+  assert.deepEqual(await (await fetch(`${base}/api/settings`)).json(), {});
+  assert.deepEqual(await (await fetch(`${base}/api/refresh-version`)).json(), { version: 1, keyVersion: 1 });
+  await fetch(`${base}/api/block`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  assert.equal(received.at(-1).key, 'RGAPI-new-key');
+  const { localApiKey } = await import('../server/server.mjs');
+  if (!process.env.RIOT_API_KEY) assert.equal(await localApiKey(directory), 'RGAPI-new-key');
+  assert.ok(!(await (await fetch(`${base}/health`)).text()).includes('RGAPI'));
+  assert.equal((await fetch(`${base}/.env.tmp`)).status, 404);
+});
+
+test('rejected keys keep the previous key, file and refresh signal, and allow another attempt', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'league-key-reject-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const original = 'RIOT_API_KEY=RGAPI-server-test\n';
+  await writeFile(path.join(directory, '.env'), original);
+  const usedKeys = [];
+  const { base } = await bridge(t, { directory, client: {
+    async validateKey(key) { if (key === 'RGAPI-rejected') throw new ApiError(403, 'RIOT_KEY_REJECTED', 'Riot rejected the key.'); },
+    async block(input, key) { usedKeys.push(key); return { games: [] }; }
+  } });
+  for (const [key, expected] of [['invalid', 400], ['RGAPI-rejected', 403]]) {
+    const response = await fetch(`${base}/api/key`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiKey: key }) });
+    assert.equal(response.status, expected);
+    assert.ok(!(await response.text()).includes(key));
+    assert.equal(await readFile(path.join(directory, '.env'), 'utf8'), original);
+    assert.deepEqual(await (await fetch(`${base}/api/refresh-version`)).json(), { version: 0, keyVersion: 0 });
+  }
+  await fetch(`${base}/api/block`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  assert.deepEqual(usedKeys, ['RGAPI-server-test']);
+  assert.equal((await fetch(`${base}/api/key`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiKey: 'RGAPI-accepted' }) })).status, 200);
+});
+
+test('key updates reject other websites and malformed requests', async t => {
+  const { base } = await bridge(t);
+  assert.equal((await fetch(`${base}/api/key`, { method: 'POST', headers: { Origin: 'https://streamelements.com', 'Content-Type': 'application/json' }, body: JSON.stringify({ apiKey: 'RGAPI-blocked' }) })).status, 403);
+  assert.equal((await fetch(`${base}/api/key`, { method: 'POST', body: '{}' })).status, 415);
+  for (const input of ['{}', '{invalid', JSON.stringify({ apiKey: '' }), JSON.stringify({ apiKey: { unexpected: true } })]) {
+    assert.equal((await fetch(`${base}/api/key`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: input })).status, 400);
+  }
 });
 
 test('StreamElements CORS preflight allows the private-network request', async t => {

@@ -71,7 +71,7 @@ export class RiotClient {
           this.cooldowns.set(scope, this.now() + retryAfter * 1000);
           throw new ApiError(429, 'RATE_LIMITED', 'Riot is rate limiting updates. Please wait before refreshing.', retryAfter);
         }
-        if ([401, 403].includes(response.status)) throw new ApiError(403, 'RIOT_KEY_REJECTED', 'Riot rejected the API key. Update an expired key in settings or restart the bridge after changing .env.');
+        if ([401, 403].includes(response.status)) throw new ApiError(403, 'RIOT_KEY_REJECTED', 'Riot rejected the API key. Open the preview, paste a fresh key, and press Enter.');
         if (response.status === 404 && path.startsWith('/riot/account/')) throw new ApiError(404, 'ACCOUNT_NOT_FOUND', 'Account not found. Check the full name#tag and region.');
         throw new ApiError(502, 'RIOT_UNAVAILABLE', 'Riot data is temporarily unavailable. Your previous results have been kept.');
       }
@@ -119,9 +119,15 @@ export class RiotClient {
     finally { this.assetsPending = null; }
   }
 
+  async validateKey(apiKey, region = 'euw') {
+    if (!/^RGAPI-[a-zA-Z0-9-]+$/.test(apiKey)) throw new ApiError(400, 'INVALID_KEY', 'Paste a complete Riot API key.');
+    const [platform] = ROUTING[region] || ROUTING.euw;
+    await this.riot(platform, '/lol/status/v4/platform-data', apiKey, 0, true);
+  }
+
   async block(input, apiKey) {
     if (!apiKey || !/^RGAPI-[a-zA-Z0-9-]+$/.test(apiKey)) {
-      throw new ApiError(400, 'MISSING_KEY', 'Add a valid Riot API key in the widget settings or local .env file.');
+      throw new ApiError(400, 'MISSING_KEY', 'Open the preview, paste a Riot API key, and press Enter.');
     }
     const settings = validateBlockInput(input, this.now());
     const [platform, regionalRoute] = ROUTING[settings.region];

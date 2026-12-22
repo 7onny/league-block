@@ -129,3 +129,15 @@ test('rejected keys and network failures produce safe, actionable errors', async
   const unavailable = new RiotClient({ fetchImpl: async () => { throw new Error(KEY); } });
   await assert.rejects(unavailable.riot('euw1', '/test', KEY), error => error.code === 'RIOT_UNAVAILABLE' && !error.message.includes(KEY));
 });
+
+test('key validation checks Riot with the selected platform without requesting match history', async () => {
+  const calls = [];
+  const client = new RiotClient({ fetchImpl: async (url, init) => { calls.push({ url, init }); return json({ id: 'EUW1' }); } });
+  await client.validateKey(KEY);
+  assert.equal(calls[0].url, 'https://euw1.api.riotgames.com/lol/status/v4/platform-data');
+  assert.equal(calls[0].init.headers['X-Riot-Token'], KEY);
+  await assert.rejects(client.validateKey('missing-prefix'), error => error.code === 'INVALID_KEY');
+  assert.equal(calls.length, 1);
+  const rejected = new RiotClient({ fetchImpl: async () => json({}, 403) });
+  await assert.rejects(rejected.validateKey(KEY), error => error.code === 'RIOT_KEY_REJECTED');
+});

@@ -1,4 +1,5 @@
 .env
+.env.tmp
 account-data.json
 output/
 node_modules/
